@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   IonPage, IonHeader, IonToolbar, IonTitle, IonContent, IonList, IonItem,
-  IonInput, IonButton, IonLabel, IonListHeader, useIonViewWillEnter,
+  IonInput, IonButton, IonLabel, IonListHeader, IonButtons, useIonViewWillEnter,
 } from "@ionic/react";
+import { signOut } from "firebase/auth";
 import { addDoc, collection, getDocs, doc, updateDoc } from "firebase/firestore";
-import { db } from "../firebase";
+import { auth, db } from "../firebase";
 
 const Admin: React.FC = () => {
   const [title, setTitle] = useState("");
@@ -15,9 +16,17 @@ const Admin: React.FC = () => {
   const [users, setUsers] = useState<any[]>([]);
 
   const loadUsers = async () => {
-    const snap = await getDocs(collection(db, "users"));
-    setUsers(snap.docs.map((d) => ({ uid: d.id, ...(d.data() as any) })));
+    try {
+      const snap = await getDocs(collection(db, "users"));
+      setUsers(snap.docs.map((d) => ({ uid: d.id, ...(d.data() as any) })));
+    } catch (e) {
+      console.error("Erreur chargement utilisateurs:", e);
+    }
   };
+
+  useEffect(() => {
+    loadUsers();
+  }, []);
 
   useIonViewWillEnter(() => {
     loadUsers();
@@ -25,24 +34,32 @@ const Admin: React.FC = () => {
 
   const addMovie = async () => {
     if (!title.trim()) return;
-    await addDoc(collection(db, "movies"), {
-      title: title.trim(),
-      poster: poster.trim(),
-      year: year.trim(),
-      genres: genres.split(",").map((s) => s.trim()).filter(Boolean),
-      actors: actors.split(",").map((s) => s.trim()).filter(Boolean),
-    });
-    setTitle("");
-    setPoster("");
-    setYear("");
-    setGenres("");
-    setActors("");
-    alert("Film ajouté à la base de départ !");
+    try {
+      await addDoc(collection(db, "movies"), {
+        title: title.trim(),
+        poster: poster.trim(),
+        year: year.trim(),
+        genres: genres.split(",").map((s) => s.trim()).filter(Boolean),
+        actors: actors.split(",").map((s) => s.trim()).filter(Boolean),
+      });
+      setTitle("");
+      setPoster("");
+      setYear("");
+      setGenres("");
+      setActors("");
+      alert("Film ajouté à la base de départ !");
+    } catch (e: any) {
+      alert("Erreur lors de l'ajout : " + (e.message || e));
+    }
   };
 
   const toggleUser = async (u: any) => {
-    await updateDoc(doc(db, "users", u.uid), { active: u.active === false });
-    loadUsers();
+    try {
+      await updateDoc(doc(db, "users", u.uid), { active: u.active === false });
+      loadUsers();
+    } catch (e: any) {
+      alert("Erreur lors de la mise à jour : " + (e.message || e));
+    }
   };
 
   return (
@@ -50,6 +67,9 @@ const Admin: React.FC = () => {
       <IonHeader>
         <IonToolbar>
           <IonTitle>Administration</IonTitle>
+          <IonButtons slot="end">
+            <IonButton onClick={() => signOut(auth)}>Déconnexion</IonButton>
+          </IonButtons>
         </IonToolbar>
       </IonHeader>
       <IonContent>

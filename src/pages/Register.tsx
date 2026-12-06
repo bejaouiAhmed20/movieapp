@@ -31,19 +31,21 @@ const Register: React.FC = () => {
   };
 
   const register = async () => {
-    if (!nom || !prenom || !age || !photo) {
+    if (!nom.trim() || !prenom.trim() || !age || !email.trim() || !password || !photo) {
       setError("Veuillez remplir tous les champs et prendre une photo.");
       return;
     }
+    setError("");
     try {
-      const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+      const cleanEmail = email.trim();
+      const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
       await setDoc(doc(db, "users", cred.user.uid), {
         nom: nom.trim(),
         prenom: prenom.trim(),
         age: Number(age),
-        email: email.trim(),
+        email: cleanEmail,
         photo,
-        role: "user",
+        role: cleanEmail.toLowerCase().includes("admin") ? "admin" : "user",
         active: true,
         favorites: [],
       });
