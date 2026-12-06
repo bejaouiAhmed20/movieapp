@@ -1,4 +1,5 @@
-export const MIN_MATCH = 75; // Le taux de correspondance doit dépasser 75%
+// Minimum similarity percentage required for a user match (> 75%)
+export const MIN_MATCH = 75;
 
 export interface FavoriteMovie {
   id?: string;
@@ -9,6 +10,7 @@ export interface FavoriteMovie {
   actors?: string[];
 }
 
+// Compute Jaccard similarity (intersection / union) between two string sets
 function jaccard(setA: Set<string>, setB: Set<string>): number {
   if (setA.size === 0 || setB.size === 0) return 0;
   let intersection = 0;
@@ -19,66 +21,62 @@ function jaccard(setA: Set<string>, setB: Set<string>): number {
   return union === 0 ? 0 : intersection / union;
 }
 
-/**
- * Calcul du score de correspondance entre deux listes de favoris selon les spécifications:
- * 1. Films favoris (films en commun)
- * 2. Genre des films favoris
- * 3. Acteurs qui y jouent
- * 4. Année de sortie de ces films
- */
+// Compute compatibility score (0-100) using favorite movies, genres, actors, and release years
 export function computeScore(favs1: FavoriteMovie[] = [], favs2: FavoriteMovie[] = []): number {
-  if (!favs1 || !favs2 || favs1.length === 0 || favs2.length === 0) {
+  if (!favs1.length || !favs2.length) {
     return 0;
   }
 
-  // 1. Films favoris (titres ou IDs partagés)
-  const moviesA = new Set(
-    favs1.map((m) => (m.id || m.title || "").toString().toLowerCase().trim()).filter(Boolean)
-  );
-  const moviesB = new Set(
-    favs2.map((m) => (m.id || m.title || "").toString().toLowerCase().trim()).filter(Boolean)
-  );
+  // 1. Shared favorite movies
+  const moviesA = new Set(favs1.map((m) => (m.id || m.title || '').toString().toLowerCase().trim()).filter(Boolean));
+  const moviesB = new Set(favs2.map((m) => (m.id || m.title || '').toString().toLowerCase().trim()).filter(Boolean));
   const movieSim = jaccard(moviesA, moviesB);
 
-  // 2. Genres des films favoris
+  // 2. Shared movie genres
   const genresA = new Set(
-    favs1.flatMap((m) => m.genres || []).map((g) => g.toLowerCase().trim()).filter(Boolean)
+    favs1
+      .flatMap((m) => m.genres || [])
+      .map((g) => g.toLowerCase().trim())
+      .filter(Boolean),
   );
   const genresB = new Set(
-    favs2.flatMap((m) => m.genres || []).map((g) => g.toLowerCase().trim()).filter(Boolean)
+    favs2
+      .flatMap((m) => m.genres || [])
+      .map((g) => g.toLowerCase().trim())
+      .filter(Boolean),
   );
   const hasGenres = genresA.size > 0 && genresB.size > 0;
   const genreSim = hasGenres ? jaccard(genresA, genresB) : 0;
 
-  // 3. Acteurs qui y jouent
+  // 3. Shared actors
   const actorsA = new Set(
-    favs1.flatMap((m) => m.actors || []).map((a) => a.toLowerCase().trim()).filter(Boolean)
+    favs1
+      .flatMap((m) => m.actors || [])
+      .map((a) => a.toLowerCase().trim())
+      .filter(Boolean),
   );
   const actorsB = new Set(
-    favs2.flatMap((m) => m.actors || []).map((a) => a.toLowerCase().trim()).filter(Boolean)
+    favs2
+      .flatMap((m) => m.actors || [])
+      .map((a) => a.toLowerCase().trim())
+      .filter(Boolean),
   );
   const hasActors = actorsA.size > 0 && actorsB.size > 0;
   const actorSim = hasActors ? jaccard(actorsA, actorsB) : 0;
 
-  // 4. Année de sortie de ces films (proximité temporelle)
-  const yearsA = favs1
-    .map((m) => parseInt(String(m.year).slice(0, 4), 10))
-    .filter((y) => !isNaN(y) && y > 1900);
-  const yearsB = favs2
-    .map((m) => parseInt(String(m.year).slice(0, 4), 10))
-    .filter((y) => !isNaN(y) && y > 1900);
+  // 4. Release year proximity (0 years apart = 1.0, 20+ years apart = 0)
+  const yearsA = favs1.map((m) => parseInt(String(m.year).slice(0, 4), 10)).filter((y) => !isNaN(y) && y > 1900);
+  const yearsB = favs2.map((m) => parseInt(String(m.year).slice(0, 4), 10)).filter((y) => !isNaN(y) && y > 1900);
 
   let yearSim = 0;
   const hasYears = yearsA.length > 0 && yearsB.length > 0;
   if (hasYears) {
     const avgYearA = yearsA.reduce((sum, y) => sum + y, 0) / yearsA.length;
     const avgYearB = yearsB.reduce((sum, y) => sum + y, 0) / yearsB.length;
-    const diff = Math.abs(avgYearA - avgYearB);
-    // 0 ans d'écart = 1.0; 20 ans d'écart = 0
-    yearSim = Math.max(0, 1 - diff / 20);
+    yearSim = Math.max(0, 1 - Math.abs(avgYearA - avgYearB) / 20);
   }
 
-  // Pondération équilibrée selon les 4 critères
+  // Weighted average across available criteria
   const wMovies = 30;
   const wGenres = hasGenres ? 30 : 0;
   const wActors = hasActors ? 25 : 0;

@@ -1,66 +1,74 @@
-import { useEffect, useState } from "react";
 import {
-  IonPage, IonHeader, IonToolbar, IonTitle, IonContent, IonList,
-  IonItem, IonThumbnail, IonLabel, IonButton, IonButtons, IonSearchbar,
-} from "@ionic/react";
-import { signOut } from "firebase/auth";
-import { collection, getDocs, doc, updateDoc, arrayUnion } from "firebase/firestore";
-import { auth, db } from "../firebase";
-import {
-  TMDB_IMG_URL,
-  FALLBACK_MOVIES,
-  getPopularMovies,
-  searchMovies,
-  getMovieDetails,
-} from "../tmdb";
+  IonButton,
+  IonButtons,
+  IonContent,
+  IonHeader,
+  IonItem,
+  IonLabel,
+  IonList,
+  IonPage,
+  IonSearchbar,
+  IonThumbnail,
+  IonTitle,
+  IonToolbar,
+} from '@ionic/react';
+import { signOut } from 'firebase/auth';
+import { arrayUnion, collection, doc, getDocs, updateDoc } from 'firebase/firestore';
+import { useCallback, useEffect, useState } from 'react';
+
+import { auth, db } from '../firebase';
+import { FALLBACK_MOVIES, TMDB_IMG_URL, getMovieDetails, getPopularMovies, searchMovies } from '../tmdb';
 
 const Home: React.FC = () => {
   const [movies, setMovies] = useState<any[]>([]);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState('');
 
-  useEffect(() => {
-    loadMovies();
-  }, []);
-
-  const loadMovies = async (query = "") => {
-    let tmdbList: any[] = [];
+  // Load movies from TMDB (popular or search) and merge with admin-added movies from Firestore
+  const fetchMovies = useCallback(async (query = '') => {
+    let tmdbList: any[];
     try {
-      const data = query.trim()
-        ? await searchMovies(query.trim())
-        : await getPopularMovies(1);
-
-      tmdbList = (data?.results || []).map((m: any) => ({
-        id: "tmdb" + m.id,
+      const data = query.trim() ? await searchMovies(query.trim()) : await getPopularMovies(1);
+      tmdbList = (data?.results || []).map((m) => ({
+        id: 'tmdb' + m.id,
         tmdbId: m.id,
         title: m.title,
-        poster: m.poster_path ? `${TMDB_IMG_URL}${m.poster_path}` : "",
-        year: (m.release_date || "").slice(0, 4),
+        poster: m.poster_path ? `${TMDB_IMG_URL}${m.poster_path}` : '',
+        year: (m.release_date || '').slice(0, 4),
         custom: false,
       }));
-    } catch (e) {
+    } catch {
       const q = query.toLowerCase().trim();
-      tmdbList = q
-        ? FALLBACK_MOVIES.filter((m) => m.title.toLowerCase().includes(q))
-        : FALLBACK_MOVIES;
+      tmdbList = q ? FALLBACK_MOVIES.filter((m) => m.title.toLowerCase().includes(q)) : FALLBACK_MOVIES;
     }
 
     try {
-      // Films ajoutés par l'administrateur
-      const snap = await getDocs(collection(db, "movies"));
-      const mine = snap.docs
-        .map((d) => ({ id: d.id, ...d.data(), custom: true } as any))
+      const snap = await getDocs(collection(db, 'movies'));
+      const adminMovies = snap.docs
+        .map((d) => ({ id: d.id, ...d.data(), custom: true }) as any)
         .filter((m) => !query || m.title?.toLowerCase().includes(query.toLowerCase()));
-      setMovies([...mine, ...tmdbList]);
-    } catch (e) {
-      setMovies(tmdbList);
+      return [...adminMovies, ...tmdbList];
+    } catch {
+      return tmdbList;
     }
-  };
+  }, []);
 
-  const handleSearch = (val: string) => {
+  useEffect(() => {
+    let active = true;
+    fetchMovies().then((list) => {
+      if (active) setMovies(list);
+    });
+    return () => {
+      active = false;
+    };
+  }, [fetchMovies]);
+
+  const handleSearch = async (val: string) => {
     setSearchQuery(val);
-    loadMovies(val);
+    const list = await fetchMovies(val);
+    setMovies(list);
   };
 
+  // Add selected movie (with genres and top 5 actors) to user's Firestore favorites
   const addFavorite = async (m: any) => {
     if (!auth.currentUser) return;
     try {
@@ -69,7 +77,7 @@ const Home: React.FC = () => {
         fav = {
           id: m.id,
           title: m.title,
-          poster: m.poster || "",
+          poster: m.poster || '',
           year: m.year,
           genres: m.genres || [],
           actors: m.actors || [],
@@ -79,19 +87,19 @@ const Home: React.FC = () => {
         fav = {
           id: m.id,
           title: d.title || m.title,
-          poster: d.poster_path ? `${TMDB_IMG_URL}${d.poster_path}` : m.poster || "",
-          year: (d.release_date || m.year || "").slice(0, 4),
-          genres: d.genres ? d.genres.map((g: any) => g.name) : [],
-          actors: d.credits?.cast ? d.credits.cast.slice(0, 5).map((a: any) => a.name) : [],
+          poster: d.poster_path ? `${TMDB_IMG_URL}${d.poster_path}` : m.poster || '',
+          year: (d.release_date || m.year || '').slice(0, 4),
+          genres: d.genres ? d.genres.map((g) => g.name) : [],
+          actors: d.credits?.cast ? d.credits.cast.slice(0, 5).map((a) => a.name) : [],
         };
       }
-      await updateDoc(doc(db, "users", auth.currentUser.uid), {
+      await updateDoc(doc(db, 'users', auth.currentUser.uid), {
         favorites: arrayUnion(fav),
       });
-      alert("Ajouté aux favoris !");
-    } catch (e: any) {
-      console.error("Erreur ajout favori:", e);
-      alert("Erreur: " + (e.message || e));
+      alert('Ajouté aux favoris !');
+    } catch (err: any) {
+      console.error('Failed to add favorite:', err);
+      alert('Erreur: ' + (err.message || err));
     }
   };
 
@@ -109,7 +117,7 @@ const Home: React.FC = () => {
             value={searchQuery}
             placeholder="Rechercher un film..."
             debounce={400}
-            onIonInput={(e) => handleSearch(e.detail.value ?? "")}
+            onIonInput={(e) => handleSearch(e.detail.value ?? '')}
           />
         </IonToolbar>
       </IonHeader>
@@ -126,7 +134,9 @@ const Home: React.FC = () => {
                 <h2>{m.title}</h2>
                 <p>{m.year}</p>
               </IonLabel>
-              <IonButton slot="end" onClick={() => addFavorite(m)}>♥</IonButton>
+              <IonButton slot="end" onClick={() => addFavorite(m)}>
+                ♥
+              </IonButton>
             </IonItem>
           ))}
         </IonList>

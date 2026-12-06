@@ -1,22 +1,32 @@
-import { useState } from "react";
+import { Camera, CameraResultType } from '@capacitor/camera';
 import {
-  IonPage, IonHeader, IonToolbar, IonTitle, IonContent,
-  IonItem, IonInput, IonButton, IonText, IonAvatar,
-} from "@ionic/react";
-import { createUserWithEmailAndPassword } from "firebase/auth";
-import { doc, setDoc } from "firebase/firestore";
-import { Camera, CameraResultType } from "@capacitor/camera";
-import { auth, db } from "../firebase";
+  IonAvatar,
+  IonButton,
+  IonContent,
+  IonHeader,
+  IonInput,
+  IonItem,
+  IonPage,
+  IonText,
+  IonTitle,
+  IonToolbar,
+} from '@ionic/react';
+import { createUserWithEmailAndPassword } from 'firebase/auth';
+import { doc, setDoc } from 'firebase/firestore';
+import { useState } from 'react';
+
+import { auth, db } from '../firebase';
 
 const Register: React.FC = () => {
-  const [nom, setNom] = useState("");
-  const [prenom, setPrenom] = useState("");
-  const [age, setAge] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [photo, setPhoto] = useState("");
-  const [error, setError] = useState("");
+  const [nom, setNom] = useState('');
+  const [prenom, setPrenom] = useState('');
+  const [age, setAge] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [photo, setPhoto] = useState('');
+  const [error, setError] = useState('');
 
+  // Capture user profile photo from device camera
   const takePhoto = async () => {
     try {
       const img = await Camera.getPhoto({
@@ -24,33 +34,34 @@ const Register: React.FC = () => {
         width: 300,
         resultType: CameraResultType.DataUrl,
       });
-      setPhoto(img.dataUrl || "");
-    } catch (e) {
-      console.log("Photo annulée");
+      setPhoto(img.dataUrl || '');
+    } catch {
+      console.log('Photo capture cancelled');
     }
   };
 
+  // Create Firebase Auth account and save user profile in Firestore
   const register = async () => {
     if (!nom.trim() || !prenom.trim() || !age || !email.trim() || !password || !photo) {
-      setError("Veuillez remplir tous les champs et prendre une photo.");
+      setError('Veuillez remplir tous les champs et prendre une photo.');
       return;
     }
-    setError("");
+    setError('');
     try {
       const cleanEmail = email.trim();
       const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
-      await setDoc(doc(db, "users", cred.user.uid), {
+      await setDoc(doc(db, 'users', cred.user.uid), {
         nom: nom.trim(),
         prenom: prenom.trim(),
         age: Number(age),
         email: cleanEmail,
         photo,
-        role: cleanEmail.toLowerCase().includes("admin") ? "admin" : "user",
+        role: cleanEmail.toLowerCase().includes('admin') ? 'admin' : 'user',
         active: true,
         favorites: [],
       });
-    } catch (e: any) {
-      setError(e.message);
+    } catch (err: any) {
+      setError(err.message);
     }
   };
 
@@ -63,28 +74,28 @@ const Register: React.FC = () => {
       </IonHeader>
       <IonContent className="ion-padding">
         <IonItem>
-          <IonInput label="Nom" value={nom}
-            onIonInput={(e) => setNom(e.detail.value ?? "")} />
+          <IonInput label="Nom" value={nom} onIonInput={(e) => setNom(e.detail.value ?? '')} />
         </IonItem>
         <IonItem>
-          <IonInput label="Prénom" value={prenom}
-            onIonInput={(e) => setPrenom(e.detail.value ?? "")} />
+          <IonInput label="Prénom" value={prenom} onIonInput={(e) => setPrenom(e.detail.value ?? '')} />
         </IonItem>
         <IonItem>
-          <IonInput label="Âge" type="number" value={age}
-            onIonInput={(e) => setAge(e.detail.value ?? "")} />
+          <IonInput label="Âge" type="number" value={age} onIonInput={(e) => setAge(e.detail.value ?? '')} />
         </IonItem>
         <IonItem>
-          <IonInput label="Email" type="email" value={email}
-            onIonInput={(e) => setEmail(e.detail.value ?? "")} />
+          <IonInput label="Email" type="email" value={email} onIonInput={(e) => setEmail(e.detail.value ?? '')} />
         </IonItem>
         <IonItem>
-          <IonInput label="Mot de passe" type="password" value={password}
-            onIonInput={(e) => setPassword(e.detail.value ?? "")} />
+          <IonInput
+            label="Mot de passe"
+            type="password"
+            value={password}
+            onIonInput={(e) => setPassword(e.detail.value ?? '')}
+          />
         </IonItem>
 
         {photo && (
-          <IonAvatar style={{ width: 100, height: 100, margin: "16px auto" }}>
+          <IonAvatar style={{ width: 100, height: 100, margin: '16px auto' }}>
             <img src={photo} alt="Profil" />
           </IonAvatar>
         )}
@@ -92,8 +103,14 @@ const Register: React.FC = () => {
           Prendre une photo (Caméra)
         </IonButton>
 
-        {error && <IonText color="danger"><p>{error}</p></IonText>}
-        <IonButton expand="block" onClick={register}>S'inscrire</IonButton>
+        {error && (
+          <IonText color="danger">
+            <p>{error}</p>
+          </IonText>
+        )}
+        <IonButton expand="block" onClick={register}>
+          S&apos;inscrire
+        </IonButton>
         <IonButton expand="block" fill="clear" routerLink="/login">
           Déjà un compte ? Se connecter
         </IonButton>
